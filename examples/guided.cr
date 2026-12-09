@@ -24,7 +24,6 @@ struct MovieReview
   getter summary : String
 end
 
-# Print the generated schema to see constraints
 puts "Generated JSON Schema:"
 puts MovieReview.json_schema.to_pretty_json
 puts

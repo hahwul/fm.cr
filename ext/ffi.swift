@@ -1,8 +1,5 @@
-// FoundationModels Swift FFI layer
-// Provides C-compatible interface for Crystal
-//
-// All @_cdecl functions use C calling convention and are safe to call from Crystal.
-// Memory management uses Unmanaged<AnyObject> for explicit retain/release.
+// C-compatible bridge from Crystal to FoundationModels.
+// Opaque object handles use Unmanaged<AnyObject> for explicit retain and release.
 
 import Foundation
 import FoundationModels
