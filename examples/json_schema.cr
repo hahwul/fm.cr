@@ -7,7 +7,6 @@ model.ensure_available!
 
 session = Fm::Session.new(model)
 
-# Define a schema manually
 schema = <<-JSON
   {
     "type": "object",
