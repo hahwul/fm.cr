@@ -127,7 +127,7 @@ module Fm
   # Estimates tokens based on a characters-per-token heuristic.
   def self.estimate_tokens(text : String, chars_per_token : Int32) : Int32
     denom = {chars_per_token, 1}.max
-    chars = text.size
+    chars = text.size.to_i64
     ((chars + denom - 1) // denom).to_i32
   end
 
