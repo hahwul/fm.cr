@@ -305,12 +305,12 @@ module Fm
 
   # :nodoc:
   private def self.chunk_text(text : String, chunk_tokens : Int32, chars_per_token : Int32) : Array(String)
-    max_bytes = {chunk_tokens, 1}.max * {chars_per_token, 1}.max
+    max_bytes = {chunk_tokens, 1}.max.to_i64 * {chars_per_token, 1}.max
     chunks = [] of String
     current = String::Builder.new
 
     text.each_line do |line|
-      line_bytes = line.bytesize + 1
+      line_bytes = line.bytesize.to_i64 + 1
       if current.bytesize > 0 && current.bytesize + line_bytes > max_bytes
         chunks << current.to_s.rstrip
         current = String::Builder.new
@@ -335,8 +335,9 @@ module Fm
       "Summarize the following conversation transcript:\n\n#{chunk}\n\nReturn a concise summary."
     else
       summary_tokens = estimate_tokens(current_summary, chars_per_token)
-      truncated = if summary_tokens > max_summary_tokens
-                    max_chars = max_summary_tokens * {chars_per_token, 1}.max
+      summary_budget = {max_summary_tokens, 0}.max
+      truncated = if summary_tokens > summary_budget
+                    max_chars = summary_budget.to_i64 * {chars_per_token, 1}.max
                     if current_summary.size > max_chars
                       "..#{current_summary[current_summary.size - max_chars..]}"
                     else
