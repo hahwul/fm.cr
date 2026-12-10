@@ -110,7 +110,8 @@ module Fm
 
   private def self.context_usage_for_token_count(token_count : Int64, limit : ContextLimit) : ContextUsage
     estimated_tokens = token_count.clamp(0_i64, Int32::MAX.to_i64).to_i32
-    available_tokens = {limit.max_tokens - limit.reserved_response_tokens, 0}.max
+    available_tokens = (limit.max_tokens.to_i64 - limit.reserved_response_tokens)
+      .clamp(0_i64, Int32::MAX.to_i64).to_i32
     utilization = limit.max_tokens > 0 ? estimated_tokens.to_f32 / limit.max_tokens : 0.0_f32
     over_limit = estimated_tokens > available_tokens
 

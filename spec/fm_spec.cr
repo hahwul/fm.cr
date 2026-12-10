@@ -2392,3 +2392,12 @@ describe "token estimation with a large character budget" do
     Fm.estimate_tokens("", Int32::MAX).should eq(0)
   end
 end
+
+describe "context budget arithmetic" do
+  it "clamps the computed budget to the range of the public result" do
+    high = Fm::ContextLimit.new(max_tokens: Int32::MAX, reserved_response_tokens: -1)
+    low = Fm::ContextLimit.new(max_tokens: Int32::MIN, reserved_response_tokens: 1)
+    Fm.context_usage_from_transcript("text", high).available_tokens.should eq(Int32::MAX)
+    Fm.context_usage_from_transcript("text", low).available_tokens.should eq(0)
+  end
+end
