@@ -2385,3 +2385,10 @@ describe Fm do
     end
   end
 end
+
+describe "token estimation with a large character budget" do
+  it "rounds up without overflowing" do
+    Fm.estimate_tokens("ab", Int32::MAX).should eq(1)
+    Fm.estimate_tokens("", Int32::MAX).should eq(0)
+  end
+end
