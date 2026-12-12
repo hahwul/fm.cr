@@ -2090,6 +2090,19 @@ describe Fm do
       end
     end
 
+    it "keeps a final nanosecond beyond floating point precision" do
+      whole = Time::Span.new(seconds: 100_000_000)
+      Fm.timeout_to_ms(whole + 1.nanosecond).should eq 100_000_000_001_u64
+    end
+
+    it "rounds exactly up to the saturation boundary" do
+      seconds = (UInt64::MAX // 1000).to_i64
+      span = Time::Span.new(seconds: seconds, nanoseconds: 614_000_000)
+      Fm.timeout_to_ms(span).should eq UInt64::MAX - 1
+      Fm.timeout_to_ms(span + 1.nanosecond).should eq UInt64::MAX
+      Fm.timeout_to_ms(span + 2.milliseconds).should eq UInt64::MAX
+    end
+
     it "saturates instead of overflowing for an absurdly large timeout" do
       Fm.timeout_to_ms(Time::Span::MAX).should eq UInt64::MAX
     end
