@@ -18,12 +18,10 @@ module Fm
       raise ArgumentError.new("timeout must not be negative, got #{timeout}")
     end
 
-    ms = timeout.total_milliseconds
-    return 0_u64 if ms == 0
-
-    rounded = ms.ceil
-    return UInt64::MAX if rounded >= UInt64::MAX.to_f64
-    rounded.to_u64
+    # Widen before multiplying so the ceiling is exact even for spans
+    # near UInt64::MAX milliseconds. Clamp only the final result.
+    ms = timeout.to_i.to_u128 * 1000 + (timeout.nanoseconds + 999_999) // 1_000_000
+    Math.min(ms, UInt64::MAX).to_u64
   end
 
   # :nodoc:
