@@ -700,6 +700,12 @@ describe Fm do
       limit.chars_per_token.should eq 2
     end
 
+    it "preserves empty lines and emits the role once before nested messages" do
+      json = %([{"text":""},{"role":"user","text":"second","content":"first","prompt":{"text":"third"}},{"response":""}])
+      Fm.transcript_to_text(json).should eq("\nuser: first\nsecond\nthird\n")
+      Fm.transcript_to_text(%({"text":""})).should eq("")
+    end
+
     it "handles transcript_to_text with empty array" do
       text = Fm.transcript_to_text("[]")
       text.should eq "[]"

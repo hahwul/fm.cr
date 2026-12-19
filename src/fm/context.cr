@@ -143,15 +143,11 @@ module Fm
     rescue JSON::ParseException
       return transcript_json
     end
-    lines = [] of String
-    collect_transcript_lines(value, lines)
-    return transcript_json if lines.empty?
-
-    String.build do |io|
-      lines.each_with_index do |line, i|
-        io << '\n' if i > 0
-        io << line
-      end
+    output = String::Builder.new
+    if write_transcript_lines(value, output, false)
+      output.to_s
+    else
+      transcript_json
     end
   end
 
@@ -256,51 +252,38 @@ module Fm
   TRANSCRIPT_TEXT_KEYS = {"content", "text", "prompt", "response", "instructions"}
 
   # :nodoc:
-  # Retained for backwards compatibility. `collect_transcript_lines` now skips
-  # only the keys it actually consumed in the current frame, so a static skip
-  # list would hide nested text; see the comment there.
-  @[Deprecated("No longer used; keys are skipped only once consumed")]
+  @[Deprecated("Only nested objects and arrays need traversal")]
   TRANSCRIPT_SKIP_KEYS = {"role", "content", "text", "prompt", "response", "instructions"}
 
-  # :nodoc:
-  private def self.collect_transcript_lines(value : JSON::Any, out lines : Array(String))
-    case value.raw
+  # Track line presence separately from byte size so empty lines still count.
+  private def self.write_transcript_lines(value : JSON::Any, output : IO, emitted : Bool) : Bool
+    case raw = value.raw
     when Array
-      value.as_a.each { |item| collect_transcript_lines(item, lines) }
+      raw.each { |item| emitted = write_transcript_lines(item, output, emitted) }
     when Hash
-      map = value.as_h
-
-      # Keys whose text this frame has already emitted. Only these are skipped
-      # during the recursive walk below: previously the skip list was static, so
-      # a `"content"` / `"text"` key holding an *array* or *object* (which is
-      # how FoundationModels nests message segments) was never descended into
-      # and its text vanished from the extraction entirely.
-      consumed = Set(String).new
-
-      if role = map["role"]?.try(&.as_s?)
-        consumed << "role"
-        if content = map["content"]?.try(&.as_s?)
-          lines << "#{role}: #{content}"
-          consumed << "content"
-        elsif text = map["text"]?.try(&.as_s?)
-          lines << "#{role}: #{text}"
-          consumed << "text"
-        end
-      end
-
+      role = raw["role"]?.try(&.as_s?)
+      # Emit the role with the first string content/text, then other text
+      # fields in key order. A nested content array still needs traversal.
       TRANSCRIPT_TEXT_KEYS.each do |key|
-        next if consumed.includes?(key)
-        if text = map[key]?.try(&.as_s?)
-          lines << text
-          consumed << key
+        if text = raw[key]?.try(&.as_s?)
+          output << '\n' if emitted
+          if role && (key == "content" || key == "text")
+            output << role << ": "
+            role = nil
+          end
+          output << text
+          emitted = true
         end
       end
 
-      map.each do |key, val|
-        next if consumed.includes?(key)
-        collect_transcript_lines(val, lines)
+      raw.each_value do |child|
+        case child.raw
+        when Array, Hash
+          emitted = write_transcript_lines(child, output, emitted)
+        end
       end
     end
+    emitted
   end
 
   # :nodoc:

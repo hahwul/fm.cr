@@ -296,9 +296,9 @@ module Fm
       if ptr.null?
         raise InternalError.new("Transcript retrieval returned null without error")
       end
-      content = String.new(ptr)
-      LibFmFfi.fm_string_free(ptr)
-      content
+      String.new(ptr)
+    ensure
+      LibFmFfi.fm_string_free(ptr) if ptr && !ptr.null?
     end
 
     # Prewarms the model with an optional prompt prefix.
@@ -416,9 +416,9 @@ module Fm
         raise GenerationError.new(null_message)
       end
 
-      content = String.new(ptr)
-      LibFmFfi.fm_string_free(ptr)
-      content
+      String.new(ptr)
+    ensure
+      LibFmFfi.fm_string_free(ptr) unless ptr.null?
     end
 
     # :nodoc:
@@ -427,8 +427,11 @@ module Fm
     protected def self.extract_usage(ptr : LibC::Char*) : Usage?
       return if ptr.null?
 
-      json = String.new(ptr)
-      LibFmFfi.fm_string_free(ptr)
+      json = begin
+        String.new(ptr)
+      ensure
+        LibFmFfi.fm_string_free(ptr)
+      end
 
       begin
         Usage.from_json(json)
