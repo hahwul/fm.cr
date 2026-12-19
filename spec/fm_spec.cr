@@ -667,6 +667,20 @@ describe Fm do
       Fm.compacted_instructions("You are helpful.", "Summary body").should eq "You are helpful.\n\nConversation summary:\nSummary body"
     end
 
+    it "chunks whole lines by byte budget, including blank lines and CRLF" do
+      chunks = [] of String
+      Fm.each_transcript_chunk("한\r\n\nA\nlonger\n  B ", 5, 1) { |chunk| chunks << chunk }
+      chunks.should eq ["한", "A", "longer", "B"]
+    end
+
+    it "keeps leading whitespace on intermediate chunks and skips blank transcripts" do
+      chunks = [] of String
+      Fm.each_transcript_chunk(" \t\n　", 1, 1) { |chunk| chunks << chunk }
+      chunks.should be_empty
+      Fm.each_transcript_chunk("\n a\nb\n\n", 2, 2) { |chunk| chunks << chunk }
+      chunks.should eq ["\n a", "b"]
+    end
+
     it "extracts transcript text" do
       json = %([{"role":"user","content":"Hello"},{"role":"assistant","content":"Hi there"}])
       text = Fm.transcript_to_text(json)
