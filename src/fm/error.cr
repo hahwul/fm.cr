@@ -212,26 +212,28 @@ module Fm
       return InternalError.new("FFI error object was null")
     end
 
-    code = LibFmFfi.fm_error_code(error_ptr)
-    msg_ptr = LibFmFfi.fm_error_message(error_ptr)
+    begin
+      code = LibFmFfi.fm_error_code(error_ptr)
+      msg_ptr = LibFmFfi.fm_error_message(error_ptr)
 
-    message = if msg_ptr.null?
-                "Error message unavailable"
-              else
-                String.new(msg_ptr)
-              end
+      message = if msg_ptr.null?
+                  "Error message unavailable"
+                else
+                  String.new(msg_ptr)
+                end
 
-    # Extract tool context if this is a tool error
-    tool_name_ptr = LibFmFfi.fm_error_tool_name(error_ptr)
-    tool_name = tool_name_ptr.null? ? nil : String.new(tool_name_ptr)
+      # Extract tool context if this is a tool error
+      tool_name_ptr = LibFmFfi.fm_error_tool_name(error_ptr)
+      tool_name = tool_name_ptr.null? ? nil : String.new(tool_name_ptr)
 
-    tool_args_ptr = LibFmFfi.fm_error_tool_arguments(error_ptr)
-    tool_args = tool_args_ptr.null? ? nil : String.new(tool_args_ptr)
+      tool_args_ptr = LibFmFfi.fm_error_tool_arguments(error_ptr)
+      tool_args = tool_args_ptr.null? ? nil : String.new(tool_args_ptr)
 
-    details_ptr = LibFmFfi.fm_error_details_json(error_ptr)
-    details_json = details_ptr.null? ? nil : String.new(details_ptr)
-
-    LibFmFfi.fm_error_free(error_ptr)
+      details_ptr = LibFmFfi.fm_error_details_json(error_ptr)
+      details_json = details_ptr.null? ? nil : String.new(details_ptr)
+    ensure
+      LibFmFfi.fm_error_free(error_ptr)
+    end
 
     details = parse_error_details(details_json)
 
