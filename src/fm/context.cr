@@ -185,12 +185,9 @@ module Fm
     config : CompactionConfig = CompactionConfig.new,
   ) : String
     transcript_text = transcript_to_text(transcript_json)
-    return "" if transcript_text.strip.empty?
-
-    chunks = chunk_text(transcript_text, config.chunk_tokens, config.chars_per_token)
     summary = ""
 
-    chunks.each do |chunk|
+    each_transcript_chunk(transcript_text, config.chunk_tokens, config.chars_per_token) do |chunk|
       session = Session.new(model, instructions: config.instructions)
       prompt = build_summary_prompt(summary, chunk, config.max_summary_tokens, config.chars_per_token)
       response = session.respond(prompt, config.summary_options)
@@ -287,24 +284,30 @@ module Fm
   end
 
   # :nodoc:
-  private def self.chunk_text(text : String, chunk_tokens : Int32, chars_per_token : Int32) : Array(String)
+  # Yield one chunk at a time so earlier chunks can be collected during inference.
+  def self.each_transcript_chunk(text : String, chunk_tokens : Int32, chars_per_token : Int32, & : String ->) : Nil
+    return if text.blank?
+
     max_bytes = {chunk_tokens, 1}.max.to_i64 * {chars_per_token, 1}.max
-    chunks = [] of String
     current = String::Builder.new
+    budget_used = 0_i64
 
     text.each_line do |line|
+      # Count the newline even on the last line, but write it only between
+      # lines so trimming a chunk usually doesn't require another copy.
       line_bytes = line.bytesize.to_i64 + 1
-      if current.bytesize > 0 && current.bytesize + line_bytes > max_bytes
-        chunks << current.to_s.rstrip
+      if budget_used > 0 && budget_used + line_bytes > max_bytes
+        yield current.to_s.rstrip
         current = String::Builder.new
+        budget_used = 0_i64
       end
-      current << line << '\n'
+      current << '\n' if budget_used > 0
+      current << line
+      budget_used += line_bytes
     end
 
     result = current.to_s.strip
-    chunks << result unless result.empty?
-    chunks << text if chunks.empty?
-    chunks
+    yield result unless result.empty?
   end
 
   # :nodoc:
@@ -314,7 +317,7 @@ module Fm
     max_summary_tokens : Int32,
     chars_per_token : Int32,
   ) : String
-    if current_summary.strip.empty?
+    if current_summary.blank?
       "Summarize the following conversation transcript:\n\n#{chunk}\n\nReturn a concise summary."
     else
       summary_tokens = estimate_tokens(current_summary, chars_per_token)
