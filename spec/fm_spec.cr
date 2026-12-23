@@ -2415,6 +2415,13 @@ describe Fm do
       end
     end
 
+    it "embeds normalized schemas as objects in each tool definition" do
+      tool = TestTool.new
+      schema = Fm::Schema.normalize_arguments(tool.arguments_schema, tool.name)
+      expected = {"name" => tool.name, "description" => tool.description, "argumentsSchema" => schema}
+      Fm::Tool.tools_to_json([tool, tool] of Fm::Tool).should eq([expected, expected].to_json)
+    end
+
     it "normalizes a tool's arguments schema so Swift can register it natively" do
       json = JSON.parse(Fm::Tool.tools_to_json([TestTool.new] of Fm::Tool))
       schema = json[0]["argumentsSchema"]

@@ -60,14 +60,15 @@ module Fm
     # generic `invoke_tool` fallback bridge. See `Fm::Schema`.
     def self.tools_to_json(tools : Array(Tool)) : String
       JSON.build do |json|
+        # The schema used to have its own builder. Allow the surrounding
+        # array and tool object without reducing its nesting budget.
+        json.max_nesting += 2
         json.array do
           tools.each do |tool|
             json.object do
               json.field "name", tool.name
               json.field "description", tool.description
-              json.field "argumentsSchema" do
-                json.raw Schema.normalize_arguments(tool.arguments_schema, tool.name).to_json
-              end
+              json.field "argumentsSchema", Schema.normalize_arguments(tool.arguments_schema, tool.name)
             end
           end
         end

@@ -49,7 +49,7 @@ module Fm
     # explicit empty object so it is registered natively.
     def self.normalize_arguments(schema : JSON::Any, title : String) : JSON::Any
       if (node = schema.as_h?) &&
-         node.keys.all?(&.in?(NO_ARGUMENT_KEYS)) &&
+         node.each_key.all?(&.in?(NO_ARGUMENT_KEYS)) &&
          node.fetch("type", "object") == "object" &&
          node.fetch("additionalProperties", false) == false &&
          (node["required"]?.try(&.as_a?) || [] of JSON::Any).empty?
@@ -110,7 +110,7 @@ module Fm
       end
 
       if properties = result["properties"]?.try(&.as_h?)
-        normalized = {} of String => JSON::Any
+        normalized = Hash(String, JSON::Any).new(initial_capacity: properties.size)
         properties.each { |key, value| normalized[key] = normalize(value, property_title(title, key)) }
         result["properties"] = JSON::Any.new(normalized)
 
@@ -119,7 +119,9 @@ module Fm
         result["additionalProperties"] = JSON::Any.new(false) unless result.has_key?("additionalProperties")
         result["required"] = JSON::Any.new([] of JSON::Any) unless result["required"]?.try(&.as_a?)
         unless result["x-order"]?.try(&.as_a?)
-          result["x-order"] = JSON::Any.new(normalized.keys.map { |key| JSON::Any.new(key) })
+          order = Array(JSON::Any).new(normalized.size)
+          normalized.each_key { |key| order << JSON::Any.new(key) }
+          result["x-order"] = JSON::Any.new(order)
         end
       end
 
