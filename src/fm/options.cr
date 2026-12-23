@@ -64,14 +64,17 @@ module Fm
     end
 
     def to_json : String
-      JSON.build do |json|
-        json.object do
-          unless (include_schema = @include_schema_in_prompt).nil?
-            json.field "includeSchemaInPrompt", include_schema
-          end
-          if reasoning = @reasoning_level
-            json.field "reasoningLevel", reasoning.value
-          end
+      JSON.build { |json| to_json(json) }
+    end
+
+    # Writes context fields directly into a request's JSON builder.
+    def to_json(json : JSON::Builder) : Nil
+      json.object do
+        unless (include_schema = @include_schema_in_prompt).nil?
+          json.field "includeSchemaInPrompt", include_schema
+        end
+        if reasoning = @reasoning_level
+          json.field "reasoningLevel", reasoning.value
         end
       end
     end
@@ -209,6 +212,11 @@ module Fm
 
     # Serializes options to JSON for FFI.
     def to_json : String
+      request_json(ContextOptions.default)
+    end
+
+    # :nodoc:
+    def request_json(context : ContextOptions) : String
       JSON.build do |json|
         json.object do
           if temp = @temperature
@@ -258,6 +266,7 @@ module Fm
           if tool_mode = @tool_calling_mode
             json.field "toolCallingMode", tool_mode.to_wire
           end
+          json.field "contextOptions", context unless context.empty?
         end
       end
     end

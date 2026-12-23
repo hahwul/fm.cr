@@ -364,6 +364,13 @@ describe Fm do
       json["contextOptions"]["reasoningLevel"].as_s.should eq "light"
     end
 
+    it "preserves full-width seeds and escaped context strings in one payload" do
+      options = Fm::GenerationOptions.new(seed: UInt64::MAX)
+      context = Fm::ContextOptions.new(reasoning_level: Fm::ReasoningLevel.custom("a\"b"))
+      payload = Fm::Session.request_options_json(options, context)
+      payload.should eq %(#{options.to_json.rchop('}')},"contextOptions":#{context.to_json}})
+    end
+
     it "nests context options onto an otherwise empty payload" do
       context = Fm::ContextOptions.new(include_schema_in_prompt: false)
 

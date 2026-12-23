@@ -447,11 +447,7 @@ module Fm
     # Without context options the payload is byte-identical to the pre-macOS 27
     # one, so the native side keeps taking the legacy code path.
     def self.request_options_json(options : GenerationOptions, context_options : ContextOptions) : String
-      return options.to_json if context_options.empty?
-
-      fields = JSON.parse(options.to_json).as_h
-      fields["contextOptions"] = JSON.parse(context_options.to_json)
-      JSON::Any.new(fields).to_json
+      options.request_json(context_options)
     end
 
     # :nodoc:
