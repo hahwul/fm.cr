@@ -2448,3 +2448,26 @@ describe "context budget arithmetic" do
     Fm.context_usage_from_transcript("text", low).available_tokens.should eq(0)
   end
 end
+
+describe "Fm.each_transcript_chunk" do
+  it "trims a fitting chunk but counts the last implicit newline" do
+    chunks = [] of String
+    Fm.each_transcript_chunk(" a\nb\n", 5, 1) { |chunk| chunks << chunk }
+    Fm.each_transcript_chunk(" a\nb", 4, 1) { |chunk| chunks << chunk }
+    Fm.each_transcript_chunk(" a\r\nb ", 10, 1) { |chunk| chunks << chunk }
+    chunks.should eq(["a\nb", " a", "b", "a\nb"])
+  end
+end
+
+describe "Fm.context_usage_from_transcript" do
+  it "counts rendered characters including roles, empty lines and fallback input" do
+    inputs = [%([{"role":"사용자","text":"😃","content":"한"},{"prompt":{"response":""}}]), %({"text":""}), "[]", "{broken"]
+    inputs.each do |json|
+      {0, 1, 4}.each do |ratio|
+        limit = Fm::ContextLimit.new(chars_per_token: ratio)
+        expected = Fm.estimate_tokens(Fm.transcript_to_text(json), ratio)
+        Fm.context_usage_from_transcript(json, limit).estimated_tokens.should eq(expected)
+      end
+    end
+  end
+end
