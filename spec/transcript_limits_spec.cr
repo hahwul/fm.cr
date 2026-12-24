@@ -10,3 +10,12 @@ describe Fm::Transcript do
     expect_raises(ArgumentError, "non-negative") { Fm::Transcript.from_json("", max_bytes: -1) }
   end
 end
+
+describe Fm::Usage do
+  it "omits provider metadata from nested inspection but retains it in JSON" do
+    usage = Fm::Usage.new(2, 0, 3, 0, metadata: JSON::Any.new("private-field"))
+    usage.inspect.should contain("total_tokens: 5")
+    [usage].inspect.should_not contain("private-field")
+    usage.to_json.should contain("private-field")
+  end
+end
