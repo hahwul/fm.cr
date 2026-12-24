@@ -289,6 +289,13 @@ module Fm
     return if text.blank?
 
     max_bytes = {chunk_tokens, 1}.max.to_i64 * {chars_per_token, 1}.max
+    # A final line without a newline costs one additional byte. Keep
+    # CRLF input on the line reader so internal line endings normalize.
+    if text.bytesize.to_i64 + (text.ends_with?('\n') ? 0 : 1) <= max_bytes && !text.includes?('\r')
+      yield text.strip
+      return
+    end
+
     current = String::Builder.new
     budget_used = 0_i64
 

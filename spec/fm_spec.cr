@@ -2448,3 +2448,13 @@ describe "context budget arithmetic" do
     Fm.context_usage_from_transcript("text", low).available_tokens.should eq(0)
   end
 end
+
+describe "Fm.each_transcript_chunk" do
+  it "trims a fitting chunk but counts the last implicit newline" do
+    chunks = [] of String
+    Fm.each_transcript_chunk(" a\nb\n", 5, 1) { |chunk| chunks << chunk }
+    Fm.each_transcript_chunk(" a\nb", 4, 1) { |chunk| chunks << chunk }
+    Fm.each_transcript_chunk(" a\r\nb ", 10, 1) { |chunk| chunks << chunk }
+    chunks.should eq(["a\nb", " a", "b", "a\nb"])
+  end
+end
