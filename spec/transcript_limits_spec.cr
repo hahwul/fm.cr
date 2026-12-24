@@ -19,3 +19,14 @@ describe Fm::Usage do
     usage.to_json.should contain("private-field")
   end
 end
+
+describe "Malformed transcript encoding" do
+  it "preserves the original bytes but embeds invalid UTF-8 as null" do
+    raw = %({"transcript":{"entries":[{"text":"\xFF"}]}})
+    transcript = Fm::Transcript.from_json(raw)
+    transcript.to_any.raw.should be_nil
+    transcript.entries.should be_empty
+    transcript.to_json.should eq(raw)
+    {"saved" => transcript}.to_json.should eq(%({"saved":null}))
+  end
+end

@@ -61,7 +61,9 @@ module Fm
     # raising. The result is cached for subsequent calls.
     def to_any : JSON::Any
       @parsed ||= begin
-        JSON.parse(@json)
+        # The string lexer can accept invalid bytes inside a quoted value.
+        # Do not pass such input through builder.raw into another document.
+        @json.valid_encoding? ? JSON.parse(@json) : JSON::Any.new(nil)
       rescue JSON::ParseException
         JSON::Any.new(nil)
       end
