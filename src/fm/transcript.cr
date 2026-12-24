@@ -133,7 +133,13 @@ module Fm
     end
 
     # Creates a `Transcript` from a JSON string.
-    def self.from_json(json : String) : self
+    # Set *max_bytes* to reject oversized saved transcripts before restoring
+    # a session. The limit counts UTF-8 bytes, including whitespace.
+    def self.from_json(json : String, *, max_bytes : Int32? = nil) : self
+      if max_bytes
+        raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+        raise ArgumentError.new("Transcript exceeds max_bytes") if json.bytesize > max_bytes
+      end
       new(json)
     end
 
