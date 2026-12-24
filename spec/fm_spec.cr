@@ -2458,3 +2458,16 @@ describe "Fm.each_transcript_chunk" do
     chunks.should eq(["a\nb", " a", "b", "a\nb"])
   end
 end
+
+describe "Fm.context_usage_from_transcript" do
+  it "counts rendered characters including roles, empty lines and fallback input" do
+    inputs = [%([{"role":"사용자","text":"😃","content":"한"},{"prompt":{"response":""}}]), %({"text":""}), "[]", "{broken"]
+    inputs.each do |json|
+      {0, 1, 4}.each do |ratio|
+        limit = Fm::ContextLimit.new(chars_per_token: ratio)
+        expected = Fm.estimate_tokens(Fm.transcript_to_text(json), ratio)
+        Fm.context_usage_from_transcript(json, limit).estimated_tokens.should eq(expected)
+      end
+    end
+  end
+end

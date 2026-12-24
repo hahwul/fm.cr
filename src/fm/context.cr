@@ -103,9 +103,9 @@ module Fm
 
   # Estimates token usage from transcript JSON and a context limit.
   def self.context_usage_from_transcript(transcript_json : String, limit : ContextLimit) : ContextUsage
-    transcript_text = transcript_to_text(transcript_json)
-    estimated_tokens = estimate_tokens(transcript_text, limit.chars_per_token)
-    context_usage_for_token_count(estimated_tokens.to_i64, limit)
+    counter = TranscriptLength.new
+    chars = extract_transcript(transcript_json, counter) ? counter.size : transcript_json.size.to_i64
+    context_usage_for_token_count(tokens_for_chars(chars, limit.chars_per_token), limit)
   end
 
   private def self.context_usage_for_token_count(token_count : Int64, limit : ContextLimit) : ContextUsage
@@ -127,9 +127,12 @@ module Fm
 
   # Estimates tokens based on a characters-per-token heuristic.
   def self.estimate_tokens(text : String, chars_per_token : Int32) : Int32
+    tokens_for_chars(text.size.to_i64, chars_per_token).to_i32
+  end
+
+  private def self.tokens_for_chars(chars : Int64, chars_per_token : Int32) : Int64
     denom = {chars_per_token, 1}.max
-    chars = text.size.to_i64
-    ((chars + denom - 1) // denom).to_i32
+    (chars + denom - 1) // denom
   end
 
   # Extracts readable text from transcript JSON.
@@ -138,17 +141,25 @@ module Fm
   # so token estimation and compaction degrade gracefully on malformed
   # input rather than raising.
   def self.transcript_to_text(transcript_json : String) : String
-    value = begin
-      JSON.parse(transcript_json)
-    rescue JSON::ParseException
-      return transcript_json
-    end
     output = String::Builder.new
-    if write_transcript_lines(value, output, false)
-      output.to_s
-    else
-      transcript_json
+    extract_transcript(transcript_json, output) ? output.to_s : transcript_json
+  end
+
+  # Share the renderer with estimation so roles, empty lines and Unicode
+  # count exactly as in the rendered text, without storing a second copy.
+  private class TranscriptLength
+    getter size = 0_i64
+
+    def <<(value : String | Char) : self
+      @size += value.is_a?(Char) ? 1 : value.size
+      self
     end
+  end
+
+  private def self.extract_transcript(json : String, output : IO | TranscriptLength) : Bool
+    write_transcript_lines(JSON.parse(json), output, false)
+  rescue JSON::ParseException
+    false
   end
 
   # Configuration for transcript compaction.
@@ -253,7 +264,7 @@ module Fm
   TRANSCRIPT_SKIP_KEYS = {"role", "content", "text", "prompt", "response", "instructions"}
 
   # Track line presence separately from byte size so empty lines still count.
-  private def self.write_transcript_lines(value : JSON::Any, output : IO, emitted : Bool) : Bool
+  private def self.write_transcript_lines(value : JSON::Any, output : IO | TranscriptLength, emitted : Bool) : Bool
     case raw = value.raw
     when Array
       raw.each { |item| emitted = write_transcript_lines(item, output, emitted) }
