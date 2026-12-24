@@ -26,6 +26,11 @@ module Fm
     # Model-specific usage metadata, when FoundationModels provides it.
     getter metadata : JSON::Any?
 
+    # Report token counts without exposing provider-specific metadata.
+    def inspect(io : IO) : Nil
+      io << "Fm::Usage(total_tokens: " << @total_tokens << ")"
+    end
+
     # A default argument cannot reference another argument, so `total_tokens`
     # is resolved in the body: `nil` means "sum the input and output counts".
     def initialize(
