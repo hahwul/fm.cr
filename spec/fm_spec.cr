@@ -2471,3 +2471,22 @@ describe "Fm.context_usage_from_transcript" do
     end
   end
 end
+
+describe "Private model diagnostics" do
+  it "keeps transcript content out of inspection even after parsing" do
+    json = %({"transcript":{"entries":[{"text":"private-text"}]}})
+    transcript = Fm::Transcript.new(json)
+    transcript.inspect.should_not contain("private-text")
+    transcript.size.should eq(1)
+    [transcript].inspect.should_not contain("private-text")
+    transcript.to_json.should eq(json)
+  end
+
+  it "omits response content and usage metadata without changing explicit text output" do
+    usage = Fm::Usage.new(1, 0, 2, 0, metadata: JSON::Any.new("private-metadata"))
+    response = Fm::Response.new("private-text", usage)
+    response.inspect.should_not contain("private-")
+    [response].inspect.should_not contain("private-")
+    response.to_s.should eq("private-text")
+  end
+end

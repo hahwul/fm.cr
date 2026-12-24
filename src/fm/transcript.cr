@@ -32,6 +32,11 @@ module Fm
     def initialize(@json : String)
     end
 
+    # Summarizes the payload without printing user content or cached metadata.
+    def inspect(io : IO) : Nil
+      io << "Fm::Transcript(" << @json.bytesize << " bytes)"
+    end
+
     # Two transcripts are equal when their JSON documents are, whatever the
     # formatting: `Session#transcript` is pretty-printed, while one read back
     # from an enclosing document is compact. Malformed JSON compares as text.

@@ -51,6 +51,11 @@ module Fm
     def initialize(@content : String, @usage : Usage? = nil)
     end
 
+    # Summarizes the payload without printing user content or cached metadata.
+    def inspect(io : IO) : Nil
+      io << "Fm::Response(" << @content.bytesize << " bytes)"
+    end
+
     # Returns `true` if the response content is empty.
     def empty? : Bool
       @content.empty?
