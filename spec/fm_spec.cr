@@ -267,7 +267,7 @@ end
 describe Fm do
   it "has a version" do
     Fm::VERSION.should_not be_nil
-    Fm::VERSION.should eq "0.3.0"
+    Fm::VERSION.should eq "0.5.0"
   end
 
   describe Fm::GenerationOptions do
