@@ -19,3 +19,9 @@ and dependencies, run on an idle machine and repeat noisy cases. Checksums flag
 changes in the measured result and supplement the full spec suite.
 
 Scale counts transcript records. The five compaction budgets range from 4 to 800 tokens at four bytes per token. Checksums include the complete sequence of chunks. No model or FFI calls are made.
+
+Schema cases scale the number of tool arguments. Parsed and normalized inputs measure field count, order length or title. The two emission cases check full JSON.
+
+Use `--fixed` to run exactly 100 operations per case in a single batch.
+This mode reports the mean per operation and is intended for whole-process measurements.
+Without that flag the runner uses warmed batches as described above.

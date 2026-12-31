@@ -73,13 +73,26 @@ module Fm
         return schema_json
       end
 
-      normalize(parsed, title).to_json
+      # This tree is local to the conversion. Its nodes can be reused.
+      if node = parsed.as_h?
+        normalize_node(node, title, owned: true).to_json
+      else
+        parsed.to_json
+      end
     end
 
-    # :nodoc:
-    private def self.normalize_node(node : Hash(String, JSON::Any), title : String) : Hash(String, JSON::Any)
-      result = {} of String => JSON::Any
-      node.each { |key, value| result[key] = value }
+    # Only branches that name an object or union need a derived title.
+    # Scalar fields still get their own hash and const conversion.
+    private def self.normalize_child(value : JSON::Any, owned : Bool, & : -> String) : JSON::Any
+      node = value.as_h? || return value
+      needs_title = node.has_key?("properties") || node.has_key?("items") ||
+                    node.has_key?("oneOf") || node.has_key?("anyOf") ||
+                    node.has_key?("additionalProperties")
+      JSON::Any.new(normalize_node(node, needs_title ? yield : "", owned))
+    end
+
+    private def self.normalize_node(node : Hash(String, JSON::Any), title : String, owned : Bool = false) : Hash(String, JSON::Any)
+      result = owned ? node : node.dup
 
       # `oneOf` is not part of the GenerationSchema vocabulary at all; `anyOf`
       # is the spelling it understands.
@@ -89,7 +102,9 @@ module Fm
 
       if variants = result["anyOf"]?.try(&.as_a?)
         result["anyOf"] = JSON::Any.new(
-          variants.map_with_index { |variant, i| normalize(variant, "#{title}Option#{i + 1}") }
+          variants.map_with_index do |variant, i|
+            normalize_child(variant, owned) { "#{title}Option#{i + 1}" }
+          end
         )
         result["title"] = JSON::Any.new(title) unless result["title"]?.try(&.as_s?)
       end
@@ -102,16 +117,18 @@ module Fm
       end
 
       if items = result["items"]?
-        result["items"] = normalize(items, "#{title}Item")
+        result["items"] = normalize_child(items, owned) { "#{title}Item" }
       end
 
       if additional = result["additionalProperties"]?.try(&.as_h?)
-        result["additionalProperties"] = normalize(JSON::Any.new(additional), "#{title}Value")
+        result["additionalProperties"] = normalize_child(JSON::Any.new(additional), owned) { "#{title}Value" }
       end
 
       if properties = result["properties"]?.try(&.as_h?)
-        normalized = Hash(String, JSON::Any).new(initial_capacity: properties.size)
-        properties.each { |key, value| normalized[key] = normalize(value, property_title(title, key)) }
+        normalized = owned ? properties : Hash(String, JSON::Any).new(initial_capacity: properties.size)
+        properties.each do |key, value|
+          normalized[key] = normalize_child(value, owned) { property_title(title, key) }
+        end
         result["properties"] = JSON::Any.new(normalized)
 
         result["type"] = JSON::Any.new("object") unless result["type"]?.try(&.as_s?)

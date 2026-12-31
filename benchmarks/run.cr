@@ -3,6 +3,17 @@ require "digest/crc32"
 
 # Measure the operation only. Keep the result live and verify it outside the loop.
 private def measure(&)
+  # A fixed amount of work lets external tools compare CPU time and peak RSS.
+  if ARGV.includes?("--fixed")
+    before = GC.stats.total_bytes
+    start = Time.instant
+    value = yield
+    99.times { value = yield }
+    elapsed = (Time.instant - start).total_nanoseconds
+    allocated = GC.stats.total_bytes - before
+    return {Digest::CRC32.checksum(value.to_s), elapsed / 100, allocated / 100}
+  end
+
   value = yield
   count = 1
   loop do
@@ -25,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"schema", "arguments", "normalized", "emit", "wire"})
+    return run_extended_case(op, fixture, size)
+  end
+
   line = case fixture
          when "ascii"       then "user: Please summarize."
          when "utf8"        then "user: 대화를 요약해 주세요."
@@ -46,6 +61,29 @@ private def run_case(op, fixture, size)
     chunks = [] of String
     Fm.each_transcript_chunk(text, budget, 4) { |part| chunks << part }
     chunks
+  end
+end
+
+private def run_extended_case(op, fixture, size)
+  field = case fixture
+          when "strings"    then %({"type":"string","description":"Value"})
+          when "constant"   then %({"type":"integer","const":3})
+          when "collection" then %({"type":"array","items":{"type":"string"}})
+          when "union"      then %({"oneOf":[{"type":"string"},{"type":"boolean"}]})
+          when "object"     then %({"properties":{"part_name":{"type":"string"}}})
+          else                   raise "Unknown schema"
+          end
+  fields = Array.new(size) { |i| %("field_#{i}":#{field}) }.join(",")
+  source = %({"properties":{#{fields}}})
+  doc = JSON.parse(source)
+  ready = Fm::Schema.normalize(doc)
+  case op
+  when "schema"     then measure { Fm::Schema.normalize(doc)["properties"].as_h.size }
+  when "arguments"  then measure { Fm::Schema.normalize_arguments(doc, "Example")["x-order"].as_a.size }
+  when "normalized" then measure { Fm::Schema.normalize(ready)["title"].as_s }
+  when "emit"       then measure { Fm::Schema.normalize(doc).to_json }
+  when "wire"       then measure { Fm::Schema.normalize_json(source) }
+  else                   raise "Unknown operation"
   end
 end
 
