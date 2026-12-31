@@ -325,21 +325,36 @@ module Fm
       return
     end
 
-    current = String::Builder.new
+    # Copy each CRLF-delimited line directly from the source bytes.
+    # A bare carriage return is part of the line, including at EOF.
+    # Avoid repeated growth for full chunks. Cap the reservation for
+    # large model budgets and small transcripts.
+    capacity = Math.min(max_bytes, Math.min(text.bytesize, 4096)).to_i
+    current = String::Builder.new(capacity)
     budget_used = 0_i64
-
-    text.each_line do |line|
-      # Count the newline even on the last line, but write it only between
-      # lines so trimming a chunk usually doesn't require another copy.
-      line_bytes = line.bytesize.to_i64 + 1
+    offset = 0
+    while offset < text.bytesize
+      stop = text.byte_index('\n', offset) || text.bytesize
+      length = stop - offset
+      if stop < text.bytesize && length > 0 && text.byte_at(stop - 1) == '\r'.ord
+        length -= 1
+      end
+      line_bytes = length.to_i64 + 1
       if budget_used > 0 && budget_used + line_bytes > max_bytes
         yield current.to_s.rstrip
-        current = String::Builder.new
+        current = String::Builder.new(capacity)
         budget_used = 0_i64
       end
-      current << '\n' if budget_used > 0
-      current << line
-      budget_used += line_bytes
+      if line_bytes >= max_bytes && stop < text.bytesize - 1
+        # This line forms a complete non-final chunk on its own.
+        yield text.byte_slice(offset, length).rstrip
+      else
+        current << '\n' if budget_used > 0
+        current.write(text.to_slice[offset, length])
+        budget_used += line_bytes
+      end
+      break if stop == text.bytesize
+      offset = stop + 1
     end
 
     result = current.to_s.strip

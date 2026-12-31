@@ -25,3 +25,5 @@ Schema cases scale the number of tool arguments. Parsed and normalized inputs me
 Use `--fixed` to run exactly 100 operations per case in a single batch.
 This mode reports the mean per operation and is intended for whole-process measurements.
 Without that flag the runner uses warmed batches as described above.
+
+Mixed newline workloads vary the token budget and line count. The checksum covers all chunks including internal whitespace.

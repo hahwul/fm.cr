@@ -36,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"budget-8", "budget-32", "budget-96", "budget-256", "budget-1024"})
+    return run_batch_case(op, fixture, size)
+  end
+
   if op.in?({"schema", "arguments", "normalized", "emit", "wire"})
     return run_extended_case(op, fixture, size)
   end
@@ -84,6 +88,26 @@ private def run_extended_case(op, fixture, size)
   when "emit"       then measure { Fm::Schema.normalize(doc).to_json }
   when "wire"       then measure { Fm::Schema.normalize_json(source) }
   else                   raise "Unknown operation"
+  end
+end
+
+private def run_batch_case(op, fixture, size)
+  lines = Array.new(size) do |i|
+    case fixture
+    when "windows"       then "user: transcript #{i}\r\n"
+    when "multilingual"  then "도구 응답 #{i}: 완료\r\n"
+    when "indented"      then "   assistant: example #{i}   \r\n"
+    when "mixed-endings" then i.even? ? "start #{i}\r\n" : "end #{i}\n"
+    when "oversize"      then "summary " + ("word " * 80) + "\r\n"
+    else                      raise "Unknown input"
+    end
+  end
+  text = lines.join
+  budget = op.lchop("budget-").to_i
+  measure do
+    chunks = [] of String
+    Fm.each_transcript_chunk(text, budget, 4) { |chunk| chunks << chunk }
+    chunks
   end
 end
 
