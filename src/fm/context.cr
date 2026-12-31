@@ -327,7 +327,10 @@ module Fm
 
     # Copy each CRLF-delimited line directly from the source bytes.
     # A bare carriage return is part of the line, including at EOF.
-    current = String::Builder.new
+    # Avoid repeated growth for full chunks. Cap the reservation for
+    # large model budgets and small transcripts.
+    capacity = Math.min(max_bytes, Math.min(text.bytesize, 4096)).to_i
+    current = String::Builder.new(capacity)
     budget_used = 0_i64
     offset = 0
     while offset < text.bytesize
@@ -339,7 +342,7 @@ module Fm
       line_bytes = length.to_i64 + 1
       if budget_used > 0 && budget_used + line_bytes > max_bytes
         yield current.to_s.rstrip
-        current = String::Builder.new
+        current = String::Builder.new(capacity)
         budget_used = 0_i64
       end
       if line_bytes >= max_bytes && stop < text.bytesize - 1
