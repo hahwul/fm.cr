@@ -302,8 +302,26 @@ module Fm
     max_bytes = {chunk_tokens, 1}.max.to_i64 * {chars_per_token, 1}.max
     # A final line without a newline costs one additional byte. Keep
     # CRLF input on the line reader so internal line endings normalize.
-    if text.bytesize.to_i64 + (text.ends_with?('\n') ? 0 : 1) <= max_bytes && !text.includes?('\r')
-      yield text.strip
+    unless text.includes?('\r')
+      if text.bytesize.to_i64 + (text.ends_with?('\n') ? 0 : 1) <= max_bytes
+        yield text.strip
+        return
+      end
+
+      # LF-only chunks are contiguous in the original transcript. Find
+      # their byte boundaries before allocating any strings.
+      start = offset = 0
+      while offset < text.bytesize
+        stop = text.byte_index('\n', offset) || text.bytesize
+        if offset > start && stop.to_i64 - start + 1 > max_bytes
+          yield text.byte_slice(start, offset - start - 1).rstrip
+          start = offset
+        end
+        break if stop == text.bytesize
+        offset = stop + 1
+      end
+      last = text.byte_slice(start, text.bytesize - start).strip
+      yield last unless last.empty?
       return
     end
 
