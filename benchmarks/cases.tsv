@@ -1,2 +1,3 @@
 # operation	fixture	scale	crc32
 tiny	ascii	8	1069840665
+tiny	ascii	32	2859168735
